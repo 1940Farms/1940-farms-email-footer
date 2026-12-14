@@ -514,7 +514,7 @@ button.rc-row:hover { background: var(--bg); }
       <div class="badge"><img src="logo_white.png" alt="SZN Spice Company" width="200" height="141"></div>
       <div>
         <h1>SZN Content Calendar</h1>
-        <div class="sub" id="sub" data-team>Last updated Dec 14, 2026 at 9:14 AM · Next update Dec 15 around 7:30 AM</div>
+        <div class="sub" id="sub" data-team>Last updated Dec 14, 2026 at 5:37 PM · Next update Dec 15 around 7:30 AM</div>
       </div>
     </div>
     <div class="hdr-actions">
@@ -891,6 +891,9 @@ button.rc-row:hover { background: var(--bg); }
   const ORG = "698b6141967ad6859ce819df", BUF = "Buffer", TZ = "America/Toronto", CACHE = "szn-buffer-refresh-v3";
   const PMAP = { instagram: "ig", facebook: "fb", tiktok: "tt", youtube: "yt", twitter: "x" };
   const BASE_THUMB = Object.fromEntries(DATA.items.map(i => [i.id, i.thumb]));
+  // Stored pictures are too big to cache, so the cache keeps which published item each picture came from.
+  const THUMB_FROM = new Map(); DATA.items.forEach(i => { if (i.thumb && !THUMB_FROM.has(i.thumb)) THUMB_FROM.set(i.thumb, i.id); });
+  const THUMB_BY_TITLE = {}; DATA.items.forEach(i => { if (i.thumb && i.title && !THUMB_BY_TITLE[i.title]) THUMB_BY_TITLE[i.title] = i.thumb; });
   const refreshBtn = document.getElementById("refreshBtn"), lastRef = document.getElementById("lastRef");
   const fmtWhen = d => d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
   const genTs = (() => { const t = Date.parse(String(DATA.generated || "").replace(" at ", " ")); return isNaN(t) ? 0 : t; })();
@@ -1028,12 +1031,12 @@ button.rc-row:hover { background: var(--bg); }
     return out.sort((a, b) => (a.first || a.day).localeCompare(b.first || b.day));
   }
   function saveCache(ts) {
-    try { localStorage.setItem(CACHE, JSON.stringify({ ts, items: ITEMS.map(i => ({ ...i, thumb: String(i.thumb || "").startsWith("data:") ? null : i.thumb })) })); } catch (e) {}
+    try { localStorage.setItem(CACHE, JSON.stringify({ ts, items: ITEMS.map(i => String(i.thumb || "").startsWith("data:") ? { ...i, thumb: null, thumbFrom: THUMB_FROM.get(i.thumb) || i.id } : i) })); } catch (e) {}
   }
   // A refresh done earlier in this browser stays until the published data is newer.
   try {
     const c = JSON.parse(localStorage.getItem(CACHE) || "null");
-    if (c && c.ts > genTs && Array.isArray(c.items)) { ITEMS = c.items.map(i => ({ ...i, thumb: i.thumb == null ? (BASE_THUMB[i.id] || "") : i.thumb })); lastTs = c.ts; reindex(); }
+    if (c && c.ts > genTs && Array.isArray(c.items)) { ITEMS = c.items.map(i => ({ ...i, thumb: i.thumb == null ? (BASE_THUMB[i.thumbFrom] || BASE_THUMB[i.id] || THUMB_BY_TITLE[i.title] || "") : i.thumb })); lastTs = c.ts; reindex(); }
   } catch (e) {}
   const errText = (e, nm) => {
     nm = nm || (e && e.server) || "Buffer";
